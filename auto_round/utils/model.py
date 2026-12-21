@@ -1026,9 +1026,7 @@ def diffusion_load_model(
             and not os.path.isabs(pretrained_model_name_or_path)
             and not pretrained_model_name_or_path.startswith(("./", "../"))
         ):
-            pretrained_model_name_or_path = download_or_get_path(
-                pretrained_model_name_or_path, platform=platform
-            )
+            pretrained_model_name_or_path = download_or_get_path(pretrained_model_name_or_path, platform=platform)
 
     device_str, use_auto_mapping = get_device_and_parallelism(device)
     if model_dtype is not None:
