@@ -1016,6 +1016,20 @@ def diffusion_load_model(
             f"auto_round current only support hf as platform for diffusion model, but get {platform}"
         )
 
+    if isinstance(pretrained_model_name_or_path, str):
+        # A Hub repo ID is not a local directory; resolve it to its snapshot so
+        # model_index.json and the component configs can be read from disk,
+        # matching how is_diffusion_model() resolves the repo ID.
+        if (
+            pretrained_model_name_or_path
+            and not os.path.isdir(pretrained_model_name_or_path)
+            and not os.path.isabs(pretrained_model_name_or_path)
+            and not pretrained_model_name_or_path.startswith(("./", "../"))
+        ):
+            pretrained_model_name_or_path = download_or_get_path(
+                pretrained_model_name_or_path, platform=platform
+            )
+
     device_str, use_auto_mapping = get_device_and_parallelism(device)
     if model_dtype is not None:
         torch_dtype = convert_dtype_str2torch(model_dtype)
