@@ -76,11 +76,20 @@ def test_diffusion_load_resolves_hub_repo_id(tmp_path):
         "_class_name": "FakePipeline",
         "transformer": ["diffusers", "FakeTransformer"],
     }
-    (tmp_path / "model_index.json").write_text(json.dumps(model_index))
+    partial_cache = tmp_path / "partial-cache"
+    partial_cache.mkdir()
+    (partial_cache / "model_index.json").write_text(json.dumps(model_index))
+
+    snapshot = tmp_path / "snapshot"
+    (snapshot / "transformer").mkdir(parents=True)
+    (snapshot / "model_index.json").write_text(json.dumps(model_index))
+    (snapshot / "transformer" / "config.json").write_text(json.dumps({"torch_dtype": "float32"}))
 
     class Config(dict):
         __getattr__ = dict.__getitem__
         __setattr__ = dict.__setitem__
+
+    download_calls = []
 
     class FakePipeline:
         def __init__(self, model):
@@ -89,26 +98,34 @@ def test_diffusion_load_resolves_hub_repo_id(tmp_path):
             self.components = {"transformer": model}
 
         @classmethod
+        def download(cls, repo_id):
+            download_calls.append(repo_id)
+            return snapshot
+
+        @classmethod
         def from_pretrained(cls, path, torch_dtype, trust_remote_code=False):
-            # The Hub repo id must have been resolved to a local snapshot.
-            assert os.path.isdir(path)
+            # The Hub repo id must have been downloaded with its components.
+            assert os.path.isfile(os.path.join(path, "transformer", "config.json"))
             model = torch.nn.Linear(2, 2)
             model.config = Config({"torch_dtype": "float32"})
             return cls(model)
 
         @staticmethod
         def load_config(path):
-            return json.loads((tmp_path / "model_index.json").read_text())
+            return json.loads((snapshot / "model_index.json").read_text())
 
     pipelines = SimpleNamespace(pipeline_utils=SimpleNamespace(DiffusionPipeline=FakePipeline))
     with (
-        patch("auto_round.utils.model.download_or_get_path", return_value=str(tmp_path)) as resolve,
+        patch(
+            "auto_round.utils.model.download_or_get_path",
+            return_value=str(partial_cache),
+        ),
         patch("auto_round.utils.common.LazyImport", return_value=pipelines),
         patch("transformers.AutoConfig.from_pretrained", side_effect=OSError("offline")),
     ):
         _, loaded = diffusion_load_model("org/fake-diffusion-repo")
 
-    resolve.assert_called_once_with("org/fake-diffusion-repo", platform="hf")
+    assert download_calls == ["org/fake-diffusion-repo"]
     assert isinstance(loaded, torch.nn.Linear)
 
 
