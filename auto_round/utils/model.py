@@ -1049,7 +1049,9 @@ def diffusion_load_model(
             and not pretrained_model_name_or_path.startswith(("./", "../"))
         ):
             pretrained_model_name_or_path = str(
-                pipelines.pipeline_utils.DiffusionPipeline.download(pretrained_model_name_or_path)
+                pipelines.pipeline_utils.DiffusionPipeline.download(
+                    pretrained_model_name_or_path, trust_remote_code=trust_remote_code
+                )
             )
 
     # A special case for Cosmos3: model_index.json _class_name may not match
