@@ -1016,21 +1016,6 @@ def diffusion_load_model(
             f"auto_round current only support hf as platform for diffusion model, but get {platform}"
         )
 
-    pipelines = LazyImport("diffusers.pipelines")
-    if isinstance(pretrained_model_name_or_path, str):
-        # A Hub repo ID is not a local directory. Let Diffusers fetch every
-        # required pipeline file; is_diffusion_model() may have cached only
-        # model_index.json, which is not enough for from_pretrained().
-        if (
-            pretrained_model_name_or_path
-            and not os.path.isdir(pretrained_model_name_or_path)
-            and not os.path.isabs(pretrained_model_name_or_path)
-            and not pretrained_model_name_or_path.startswith(("./", "../"))
-        ):
-            pretrained_model_name_or_path = str(
-                pipelines.pipeline_utils.DiffusionPipeline.download(pretrained_model_name_or_path)
-            )
-
     device_str, use_auto_mapping = get_device_and_parallelism(device)
     if model_dtype is not None:
         torch_dtype = convert_dtype_str2torch(model_dtype)
@@ -1051,6 +1036,21 @@ def diffusion_load_model(
 
         pipe, model = load_next_step_diffusion(pretrained_model_name_or_path, device_str, trust_remote_code)
         return pipe, pipe.model
+
+    pipelines = LazyImport("diffusers.pipelines")
+    if isinstance(pretrained_model_name_or_path, str):
+        # A Hub repo ID is not a local directory. Let Diffusers fetch every
+        # required pipeline file; is_diffusion_model() may have cached only
+        # model_index.json, which is not enough for from_pretrained().
+        if (
+            pretrained_model_name_or_path
+            and not os.path.isdir(pretrained_model_name_or_path)
+            and not os.path.isabs(pretrained_model_name_or_path)
+            and not pretrained_model_name_or_path.startswith(("./", "../"))
+        ):
+            pretrained_model_name_or_path = str(
+                pipelines.pipeline_utils.DiffusionPipeline.download(pretrained_model_name_or_path)
+            )
 
     # A special case for Cosmos3: model_index.json _class_name may not match
     # diffusers, and the safety checker requires cosmos_guardrail which may not be installed.

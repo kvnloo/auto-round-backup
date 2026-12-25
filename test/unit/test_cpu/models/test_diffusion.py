@@ -71,6 +71,27 @@ def test_diffusion_load_preserves_declared_fp32_modules(tmp_path):
             assert loaded.blocks[0].norm2.weight.dtype == torch.float32
 
 
+def test_diffusion_load_keeps_nextstep_repo_id():
+    fake_pipe = SimpleNamespace(model="nextstep-model")
+
+    with (
+        patch(
+            "transformers.AutoConfig.from_pretrained",
+            return_value=SimpleNamespace(model_type="nextstep"),
+        ) as auto_config,
+        patch(
+            "auto_round.special_model_handler.load_next_step_diffusion",
+            return_value=(fake_pipe, fake_pipe.model),
+        ) as nextstep_loader,
+    ):
+        pipe, model = diffusion_load_model("stepfun-ai/NextStep-1.1")
+
+    auto_config.assert_called_once_with("stepfun-ai/NextStep-1.1", trust_remote_code=False)
+    assert nextstep_loader.call_args.args[0] == "stepfun-ai/NextStep-1.1"
+    assert pipe is fake_pipe
+    assert model == "nextstep-model"
+
+
 def test_diffusion_load_resolves_hub_repo_id(tmp_path):
     model_index = {
         "_class_name": "FakePipeline",
